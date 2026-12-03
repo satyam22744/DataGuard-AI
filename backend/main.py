@@ -1,13 +1,17 @@
-
+import pandas as pd
 from pathlib import Path
 
 from engine.profiler import profile_dataset
 from engine.quality_checker import run_quality_checks
 from engine.scoring import generate_scoring_report
+from engine.cleaner import (
+    clean_dataset,
+    generate_cleaning_summary
+)
 
 
 # ==========================================
-# FUNCTION 1: PRINT QUALITY DETECTION REPORT
+# FUNCTION 1: QUALITY DETECTION REPORT
 # ==========================================
 
 def print_quality_report(issues):
@@ -58,9 +62,8 @@ def print_quality_report(issues):
 
 
 # ==========================================
-# FUNCTION 2: PRINT ADVANCED SCORING REPORT
+# FUNCTION 2: ADVANCED SCORING REPORT
 # ==========================================
-
 
 def print_scoring_report(scoring_report):
 
@@ -74,7 +77,6 @@ def print_scoring_report(scoring_report):
     print("       DATAGUARD AI - ADVANCED QUALITY SCORE")
     print("=" * 60)
 
-    # Display dimension scores
     print("\nDIMENSION SCORES")
 
     for dimension, score in dimension_scores.items():
@@ -89,13 +91,12 @@ def print_scoring_report(scoring_report):
     print("\nOverall Quality Score:", overall_score, "/100")
     print("Quality Rating:", quality_rating)
 
-    # Display issue explanations
+    # Issue impact explanations
     print("\nISSUE IMPACT EXPLANATIONS")
 
     explanations = scoring_report["issue_explanations"]
 
     if not explanations:
-
         print("No quality issues detected.")
 
     else:
@@ -127,13 +128,12 @@ def print_scoring_report(scoring_report):
                 explanation["recommendation"]
             )
 
-    # Display column impact
+    # Column-level impact
     print("\nCOLUMN-LEVEL IMPACT")
 
     column_impact = scoring_report["column_impact"]
 
     if not column_impact:
-
         print("No column-level issues found.")
 
     else:
@@ -150,13 +150,12 @@ def print_scoring_report(scoring_report):
                 "%"
             )
 
-    # Display recommendations
+    # Actionable recommendations
     print("\nACTIONABLE RECOMMENDATIONS")
 
     recommendations = scoring_report["recommendations"]
 
     if not recommendations:
-
         print("No recommendations required.")
 
     else:
@@ -174,73 +173,191 @@ def print_scoring_report(scoring_report):
     print("ADAPTIVE QUALITY SCORING COMPLETED")
     print("=" * 60)
 
-    dimension_scores = scoring_report["dimension_scores"]
 
-    overall_score = scoring_report["overall_score"]
+# ==========================================
+# FUNCTION 3: CLEANING REPORT
+# ==========================================
 
-    quality_rating = scoring_report["quality_rating"]
+def print_cleaning_report(
+    original_df,
+    cleaned_df,
+    audit_log
+):
 
-    dimension_weights = scoring_report["dimension_weights"]
+    summary = generate_cleaning_summary(
+        original_df,
+        cleaned_df,
+        audit_log
+    )
 
     print("\n")
     print("=" * 60)
-    print("       DATAGUARD AI - ADVANCED QUALITY SCORE")
+    print("       DATAGUARD AI - CLEANING REPORT")
     print("=" * 60)
 
-    print("\nDIMENSION SCORES")
+    print("\nBEFORE AND AFTER COMPARISON")
 
-    for dimension, score in dimension_scores.items():
+    print("Original Records:", summary["original_rows"])
+    print("Cleaned Records:", summary["cleaned_rows"])
 
-        weight = dimension_weights[dimension] * 100
+    print(
+        "Original Missing Values:",
+        summary["original_missing_values"]
+    )
 
-        print(
-            f"{dimension}: {score}/100 "
-            f"(Weight: {weight:.0f}%)"
-        )
+    print(
+        "Remaining Missing Values:",
+        summary["remaining_missing_values"]
+    )
 
-    print("\nOverall Quality Score:", overall_score, "/100")
+    print(
+        "Original Duplicates:",
+        summary["original_duplicates"]
+    )
 
-    print("Quality Rating:", quality_rating)
+    print(
+        "Remaining Duplicates:",
+        summary["remaining_duplicates"]
+    )
 
-    print("\nISSUE IMPACT EXPLANATIONS")
+    print(
+        "\nTotal Logged Changes:",
+        summary["total_logged_changes"]
+    )
 
-    explanations = scoring_report["issue_explanations"]
+    print("\nCLEANING AUDIT LOG")
 
-    if not explanations:
-
-        print("No quality issues detected.")
+    if not audit_log:
+        print("No changes were required.")
 
     else:
 
-        for number, explanation in enumerate(explanations, start=1):
+        for number, item in enumerate(audit_log, start=1):
 
-            print("\nIssue:", number)
-            print("Rule:", explanation["rule"])
-            print("Category:", explanation["category"])
-            print("Column:", explanation["column"])
-            print("Severity:", explanation["severity"])
+            print("\nOperation:", number)
+            print("Type:", item["operation"])
+            print("Column:", item["column"])
 
             print(
                 "Affected Records:",
-                explanation["affected_records"]
+                item["records_affected"]
             )
 
-            print(
-                "Affected Percentage:",
-                explanation["affected_percentage"],
-                "%"
-            )
-
-
-            print("Explanation:", explanation["explanation"])
+            print("Description:", item["description"])
 
     print("\n" + "=" * 60)
-    print("ADVANCED QUALITY SCORING COMPLETED")
+    print("CLEANING REPORT COMPLETED")
     print("=" * 60)
 
 
 # ==========================================
-# FUNCTION 3: MAIN APPLICATION
+# FUNCTION 4: AUTOMATED DATA CLEANING
+# ==========================================
+
+def run_cleaning_workflow(df):
+
+    print("\n")
+    print("=" * 60)
+    print("       DATAGUARD AI - AUTOMATED CLEANING")
+    print("=" * 60)
+
+    # Prepare missing-value replacements
+    fill_values = {}
+
+    if "Salary" in df.columns:
+
+        if df["Salary"].isna().any():
+
+            salary_median = df["Salary"].median()
+
+            if not pd.isna(salary_median):
+
+                fill_values["Salary"] = salary_median
+
+                print(
+                    "\nProposed action: Fill missing Salary values "
+                    "with median:",
+                    salary_median
+                )
+
+    # Check for duplicate records
+    remove_duplicates = df.duplicated().any()
+
+    if remove_duplicates:
+        print("Proposed action: Remove duplicate records.")
+
+    # Identify text columns
+    strip_columns = list(
+        df.select_dtypes(
+            include=["object", "string"]
+        ).columns
+    )
+
+    print(
+        "Proposed action: Remove extra whitespace from:",
+        strip_columns
+    )
+
+    print("\nOriginal dataset will not be modified.")
+
+    approval = input(
+        "\nDo you approve these cleaning operations? (yes/no): "
+    ).strip().lower()
+
+    if approval != "yes":
+
+        print("\nCleaning cancelled by user.")
+        print("Original dataset remains unchanged.")
+
+        return
+
+    # Execute approved cleaning operations
+    cleaned_df, audit_log = clean_dataset(
+        df,
+        fill_values=fill_values,
+        remove_duplicates=remove_duplicates,
+        strip_columns=strip_columns
+    )
+
+    print_cleaning_report(
+        df,
+        cleaned_df,
+        audit_log
+    )
+    save_cleaned_dataset(
+    cleaned_df,
+    "sample.csv"
+    )
+
+    print("\nOriginal dataset remains unchanged.")
+
+    return cleaned_df
+
+def save_cleaned_dataset(cleaned_df, original_file_name):
+
+    base_dir = Path(__file__).resolve().parent
+
+    reports_dir = base_dir / "reports"
+
+    # Create reports folder if it doesn't exist
+    reports_dir.mkdir(parents=True, exist_ok=True)
+
+    # Generate a separate cleaned filename
+    output_file = (
+        reports_dir /
+        f"{Path(original_file_name).stem}_cleaned.csv"
+    )
+
+    # Save cleaned DataFrame without the Pandas index
+    cleaned_df.to_csv(output_file, index=False)
+
+    print("\nCLEANED DATASET EXPORTED")
+    print("Saved Location:", output_file)
+
+    return output_file
+
+# ==========================================
+# FUNCTION 5: MAIN APPLICATION
 # ==========================================
 
 def main():
@@ -251,14 +368,13 @@ def main():
     print("       DATA QUALITY INTELLIGENCE PLATFORM")
     print("=" * 60)
 
-    # Find the backend directory
+    # Find backend directory
     base_dir = Path(__file__).resolve().parent
 
-    # Locate the sample dataset
+    # Locate sample dataset
     file_path = base_dir / "data" / "sample.csv"
 
     # STEP 1: DATASET PROFILING
-
     print("\nSTEP 1: DATASET PROFILING")
 
     df = profile_dataset(file_path)
@@ -270,7 +386,6 @@ def main():
         return
 
     # STEP 2: QUALITY ISSUE DETECTION
-
     print("\nSTEP 2: DATA QUALITY DETECTION")
 
     issues = run_quality_checks(df)
@@ -278,7 +393,6 @@ def main():
     print_quality_report(issues)
 
     # STEP 3: ADVANCED QUALITY SCORING
-
     print("\nSTEP 3: ADVANCED QUALITY SCORING")
 
     scoring_report = generate_scoring_report(
@@ -288,19 +402,20 @@ def main():
 
     print_scoring_report(scoring_report)
 
-    # STEP 4: APPLICATION SUMMARY
+    # STEP 4: AUTOMATED DATA CLEANING
+    print("\nSTEP 4: AUTOMATED DATA CLEANING")
 
+    cleaned_df = run_cleaning_workflow(df)
+
+    # STEP 5: APPLICATION SUMMARY
     print("\n")
     print("=" * 60)
     print("              DATAGUARD AI SUMMARY")
     print("=" * 60)
 
     print("Dataset:", file_path.name)
-
     print("Total Records:", len(df))
-
     print("Total Columns:", len(df.columns))
-
     print("Total Quality Issues:", len(issues))
 
     print(
@@ -314,7 +429,12 @@ def main():
         scoring_report["quality_rating"]
     )
 
-    print("\nDATAGUARD AI EXECUTION COMPLETED SUCCESSFULLY")
+    if cleaned_df is not None:
+        print("Cleaning Status: Completed")
+    else:
+        print("Cleaning Status: Not performed")
+
+    print("\nDATAGUARD AI EXECUTION COMPLETED")
 
     print("=" * 60)
 
