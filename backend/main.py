@@ -1,6 +1,7 @@
+
 import pandas as pd
 from pathlib import Path
-
+from engine.analytics import generate_quality_comparison
 from engine.profiler import profile_dataset
 from engine.quality_checker import run_quality_checks
 from engine.scoring import generate_scoring_report
@@ -251,7 +252,127 @@ def print_cleaning_report(
 
 
 # ==========================================
-# FUNCTION 4: AUTOMATED DATA CLEANING
+# FUNCTION: QUALITY ANALYTICS REPORT
+# ==========================================
+
+def print_quality_comparison(analytics):
+
+    print("\n")
+    print("=" * 60)
+    print("       DATAGUARD AI - QUALITY ANALYTICS")
+    print("=" * 60)
+
+    # Overall issue comparison
+    print("\nISSUE COMPARISON")
+
+    print(
+        "Original Findings:",
+        analytics["original_issue_count"]
+    )
+
+    print(
+        "Remaining Findings:",
+        analytics["cleaned_issue_count"]
+    )
+
+    print(
+        "Issue Reduction:",
+        analytics["issue_reduction_percentage"],
+        "%"
+    )
+
+    # Overall score comparison
+    print("\nQUALITY SCORE COMPARISON")
+
+    print(
+        "Original Score:",
+        analytics["original_score"]
+    )
+
+    print(
+        "Cleaned Score:",
+        analytics["cleaned_score"]
+    )
+
+    print(
+        "Score Difference:",
+        analytics["score_difference"]
+    )
+
+    # Dimension-wise comparison
+    print("\nDIMENSION-WISE COMPARISON")
+
+    for dimension, details in analytics["dimension_comparison"].items():
+
+        print(f"\n{dimension}")
+        print("Before:", details["before"])
+        print("After:", details["after"])
+        print("Change:", details["change"])
+
+    # Resolved issue types
+    print("\nRESOLVED ISSUE TYPES")
+
+    if not analytics["resolved_issues"]:
+        print("No issue types were resolved.")
+
+    else:
+
+        for issue in analytics["resolved_issues"]:
+
+            print(
+                f'{issue["rule"]} in {issue["column"]}: '
+                f'{issue["count"]} resolved'
+            )
+
+    # Newly detected issue types
+    print("\nNEWLY DETECTED ISSUE TYPES")
+
+    if not analytics["new_issues"]:
+        print("No new issue types detected.")
+
+    else:
+
+        for issue in analytics["new_issues"]:
+
+            print(
+                f'{issue["rule"]} in {issue["column"]}: '
+                f'{issue["count"]} newly detected'
+            )
+
+    print("\n" + "=" * 60)
+    print("QUALITY ANALYTICS COMPLETED")
+    print("=" * 60)
+
+# ==========================================
+# FUNCTION 4: SAVE CLEANED DATASET
+# ==========================================
+
+def save_cleaned_dataset(cleaned_df, original_file_name):
+
+    base_dir = Path(__file__).resolve().parent
+
+    reports_dir = base_dir / "reports"
+
+    # Create reports folder if it doesn't exist
+    reports_dir.mkdir(parents=True, exist_ok=True)
+
+    # Generate a separate cleaned filename
+    output_file = (
+        reports_dir /
+        f"{Path(original_file_name).stem}_cleaned.csv"
+    )
+
+    # Save cleaned DataFrame without Pandas index
+    cleaned_df.to_csv(output_file, index=False)
+
+    print("\nCLEANED DATASET EXPORTED")
+    print("Saved Location:", output_file)
+
+    return output_file
+
+
+# ==========================================
+# FUNCTION 5: AUTOMATED DATA CLEANING
 # ==========================================
 
 def run_cleaning_workflow(df):
@@ -309,7 +430,7 @@ def run_cleaning_workflow(df):
         print("\nCleaning cancelled by user.")
         print("Original dataset remains unchanged.")
 
-        return
+        return None
 
     # Execute approved cleaning operations
     cleaned_df, audit_log = clean_dataset(
@@ -319,45 +440,26 @@ def run_cleaning_workflow(df):
         strip_columns=strip_columns
     )
 
+    # Print cleaning report
     print_cleaning_report(
         df,
         cleaned_df,
         audit_log
     )
+
+    # Export cleaned dataset
     save_cleaned_dataset(
-    cleaned_df,
-    "sample.csv"
+        cleaned_df,
+        "sample.csv"
     )
 
     print("\nOriginal dataset remains unchanged.")
 
     return cleaned_df
 
-def save_cleaned_dataset(cleaned_df, original_file_name):
-
-    base_dir = Path(__file__).resolve().parent
-
-    reports_dir = base_dir / "reports"
-
-    # Create reports folder if it doesn't exist
-    reports_dir.mkdir(parents=True, exist_ok=True)
-
-    # Generate a separate cleaned filename
-    output_file = (
-        reports_dir /
-        f"{Path(original_file_name).stem}_cleaned.csv"
-    )
-
-    # Save cleaned DataFrame without the Pandas index
-    cleaned_df.to_csv(output_file, index=False)
-
-    print("\nCLEANED DATASET EXPORTED")
-    print("Saved Location:", output_file)
-
-    return output_file
 
 # ==========================================
-# FUNCTION 5: MAIN APPLICATION
+# FUNCTION 6: MAIN APPLICATION
 # ==========================================
 
 def main():
@@ -374,7 +476,10 @@ def main():
     # Locate sample dataset
     file_path = base_dir / "data" / "sample.csv"
 
+    # --------------------------------------
     # STEP 1: DATASET PROFILING
+    # --------------------------------------
+
     print("\nSTEP 1: DATASET PROFILING")
 
     df = profile_dataset(file_path)
@@ -385,14 +490,20 @@ def main():
 
         return
 
+    # --------------------------------------
     # STEP 2: QUALITY ISSUE DETECTION
+    # --------------------------------------
+
     print("\nSTEP 2: DATA QUALITY DETECTION")
 
     issues = run_quality_checks(df)
 
     print_quality_report(issues)
 
+    # --------------------------------------
     # STEP 3: ADVANCED QUALITY SCORING
+    # --------------------------------------
+
     print("\nSTEP 3: ADVANCED QUALITY SCORING")
 
     scoring_report = generate_scoring_report(
@@ -402,12 +513,52 @@ def main():
 
     print_scoring_report(scoring_report)
 
+    # --------------------------------------
     # STEP 4: AUTOMATED DATA CLEANING
+    # --------------------------------------
+
     print("\nSTEP 4: AUTOMATED DATA CLEANING")
 
     cleaned_df = run_cleaning_workflow(df)
 
-    # STEP 5: APPLICATION SUMMARY
+    
+    # --------------------------------------
+    # STEP 5: QUALITY ANALYTICS
+    # --------------------------------------
+
+    if cleaned_df is not None:
+
+        print("\nSTEP 5: QUALITY ANALYTICS")
+
+        # Re-evaluate cleaned dataset
+        cleaned_issues = run_quality_checks(cleaned_df)
+
+        cleaned_scoring_report = generate_scoring_report(
+            cleaned_issues,
+            len(cleaned_df)
+        )
+
+        # Generate comparison analytics
+        analytics = generate_quality_comparison(
+            original_issues=issues,
+            cleaned_issues=cleaned_issues,
+            original_report=scoring_report,
+            cleaned_report=cleaned_scoring_report
+        )
+
+        # Display analytics report
+        print_quality_comparison(analytics)
+
+    else:
+
+        print("\nSTEP 5: QUALITY ANALYTICS SKIPPED")
+        print("Cleaning was not performed.")
+
+
+    # --------------------------------------
+    # STEP 6: APPLICATION SUMMARY
+    # --------------------------------------
+
     print("\n")
     print("=" * 60)
     print("              DATAGUARD AI SUMMARY")
@@ -416,22 +567,31 @@ def main():
     print("Dataset:", file_path.name)
     print("Total Records:", len(df))
     print("Total Columns:", len(df.columns))
-    print("Total Quality Issues:", len(issues))
+    print("Original Quality Issues:", len(issues))
 
     print(
-        "Overall Quality Score:",
+        "Original Quality Score:",
         scoring_report["overall_score"],
         "/100"
     )
 
     print(
-        "Final Quality Rating:",
+        "Original Quality Rating:",
         scoring_report["quality_rating"]
     )
 
     if cleaned_df is not None:
+
         print("Cleaning Status: Completed")
+
+        print(
+            "Cleaned Quality Score:",
+            cleaned_scoring_report["overall_score"],
+            "/100"
+        )
+
     else:
+
         print("Cleaning Status: Not performed")
 
     print("\nDATAGUARD AI EXECUTION COMPLETED")
