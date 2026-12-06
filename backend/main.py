@@ -3,6 +3,12 @@ import pandas as pd
 from pathlib import Path
 from engine.analytics import generate_quality_comparison
 from engine.profiler import profile_dataset
+from engine.visualizer import (
+    plot_quality_score_comparison,
+    plot_dimension_comparison,
+    plot_issue_resolution,
+    plot_cleaning_effectiveness
+)
 from engine.quality_checker import run_quality_checks
 from engine.scoring import generate_scoring_report
 from engine.cleaner import (
@@ -249,6 +255,7 @@ def print_cleaning_report(
     print("\n" + "=" * 60)
     print("CLEANING REPORT COMPLETED")
     print("=" * 60)
+    return summary
 
 
 # ==========================================
@@ -430,7 +437,7 @@ def run_cleaning_workflow(df):
         print("\nCleaning cancelled by user.")
         print("Original dataset remains unchanged.")
 
-        return None
+        return None, None
 
     # Execute approved cleaning operations
     cleaned_df, audit_log = clean_dataset(
@@ -441,12 +448,11 @@ def run_cleaning_workflow(df):
     )
 
     # Print cleaning report
-    print_cleaning_report(
-        df,
-        cleaned_df,
-        audit_log
+    cleaning_summary = print_cleaning_report(
+    df,
+    cleaned_df,
+    audit_log
     )
-
     # Export cleaned dataset
     save_cleaned_dataset(
         cleaned_df,
@@ -455,7 +461,7 @@ def run_cleaning_workflow(df):
 
     print("\nOriginal dataset remains unchanged.")
 
-    return cleaned_df
+    return cleaned_df,cleaning_summary
 
 
 # ==========================================
@@ -519,7 +525,7 @@ def main():
 
     print("\nSTEP 4: AUTOMATED DATA CLEANING")
 
-    cleaned_df = run_cleaning_workflow(df)
+    cleaned_df, cleaning_summary = run_cleaning_workflow(df)
 
     
     # --------------------------------------
@@ -548,6 +554,25 @@ def main():
 
         # Display analytics report
         print_quality_comparison(analytics)
+        # Generate quality score chart
+        reports_dir = base_dir / "reports"
+
+        plot_quality_score_comparison(
+            analytics,
+            reports_dir
+        )
+        plot_dimension_comparison(
+            analytics,
+            reports_dir
+        )
+        plot_issue_resolution(
+            analytics,
+            reports_dir
+        )
+        plot_cleaning_effectiveness(
+            cleaning_summary,
+            reports_dir
+        )
 
     else:
 
